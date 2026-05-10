@@ -38,8 +38,10 @@ SILENCE_DIR = BUILD / "silence"
 OUT_AUDIO = ROOT / "podcast.mp3"
 OUT_NOTES = ROOT / "show_notes.md"
 
-VOICE_A = VOICES / "lessac" / "en-us-lessac-medium.onnx"
-VOICE_B = VOICES / "ryan" / "en-us-ryan-medium.onnx"
+VOICE_A = VOICES / "libritts-high" / "en-us-libritts-high.onnx"
+VOICE_B = VOICES / "libritts-high" / "en-us-libritts-high.onnx"
+SPEAKER_A = "100"  # libritts speaker, F0 ≈ 236 Hz (clearly female-perceived)
+SPEAKER_B = "50"   # libritts speaker, F0 ≈ 111 Hz (clearly male-perceived)
 
 INTER_LINE_S = 0.4
 INTER_SEGMENT_S = 0.8
@@ -127,11 +129,10 @@ def render_line(line: Line, out_path: Path) -> None:
         line.duration_s = probe_duration(out_path)
         return
     voice = VOICE_A if line.speaker == "A" else VOICE_B
+    speaker = SPEAKER_A if line.speaker == "A" else SPEAKER_B
+    cmd = ["piper", "-m", str(voice), "-s", speaker, "-f", str(out_path)]
     proc = subprocess.run(
-        ["piper", "-m", str(voice), "-f", str(out_path)],
-        input=line.text,
-        text=True,
-        capture_output=True,
+        cmd, input=line.text, text=True, capture_output=True,
     )
     if proc.returncode != 0 or not out_path.exists():
         raise RuntimeError(
@@ -238,12 +239,15 @@ def write_show_notes(segments: list[Segment], total_s: float, paper_meta: dict) 
     lines.append(f"Total runtime: **{fmt_ts(total_s)}** • File: `podcast.mp3`")
     lines.append("")
     lines.append(
-        "Voices: **Piper** `en_US-lessac-medium` (Host A) and "
-        "`en_US-ryan-medium` (Host B), both fetched from the "
-        "[github.com/rhasspy/piper v0.0.2 release](https://github.com/rhasspy/piper/releases/tag/v0.0.2). "
-        "Coqui XTTS would also work but its model weights are hosted on "
-        "Hugging Face, which is not reachable from this sandbox — see the plan "
-        "file for the full reachability table."
+        "Voices: **Piper** `en_US-libritts-high` (a 904-speaker high-quality "
+        "VITS model). Host A uses speaker ID 100 (F0 ≈ 236 Hz, female-perceived); "
+        "Host B uses speaker ID 50 (F0 ≈ 111 Hz, male-perceived). The voice file "
+        "is fetched from the [github.com/rhasspy/piper v0.0.2 release]"
+        "(https://github.com/rhasspy/piper/releases/tag/v0.0.2). Coqui XTTS, "
+        "Bark, F5-TTS and Silero would all be plausible alternatives but their "
+        "weights are hosted on huggingface.co or models.silero.ai, which are "
+        "blocked from this sandbox — `libritts-high` is the highest-quality "
+        "voice that's actually reachable here."
     )
     lines.append("")
     lines.append("## Timecodes")
